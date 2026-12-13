@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""List commits on protected branches that did not arrive through a pull request."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+sys.dont_write_bytecode = True
+
+from feature_config import parse_yaml_subset  # noqa: E402
+
+_loader = SourceFileLoader("guard_check", str(SCRIPT_DIR / "guard-check"))
+_spec = spec_from_loader("guard_check", _loader)
+assert _spec is not None
+guard = module_from_spec(_spec)
+_loader.exec_module(guard)
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+
+def audit(ref: str, since: str, owners: set[str], agent: str) -> list[str]:
+    flags = []
+    log = git("log", "--first-parent", ref, f"--since={since}", "--format=%H%x1f%ae%x1f%P%x1f%s")
+    for row in log.splitlines():
+        sha, email, parents, subject = row.split("\x1f")
+        if not parents:
+            continue  # the repository's first commit
+        found = []
+        merged = len(parents.split()) > 1 and subject.startswith("Merge pull request")
+        if not merged:
+            found.append("not from a pull request")
+        if email.lower() not in owners | {agent} and not email.endswith("users.noreply.github.com"):
+            found.append("unexpected author")
+        files = git("diff", "--name-only", f"{sha}^1", sha).splitlines()
+        if email.lower() == agent and any(guard.is_enforcement(f) for f in files):
+            found.append("agent changed an enforcement path")
+        if found:
+            flags.append(f"{ref} {sha[:9]}: {', '.join(found)} ({subject[:60]})")
+    return flags
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--since", default="24 hours ago")
+    parser.add_argument("--no-fetch", action="store_true")
+    args = parser.parse_args()
+    if not args.no_fetch:
+        git("fetch", "--quiet", "origin")
+    config = parse_yaml_subset((SCRIPT_DIR.parents[1] / "ecosystem.yaml").read_text(encoding="utf-8"))
+    owners = {e.lower() for e in config["team"]["owner_emails"]}
+    agent = config["agent_identity"]["git_email"].lower()
+    flags, seen = [], 0
+    for branch in config["guardrails"]["protected_branches"]:
+        ref = f"origin/{branch}"
+        known = subprocess.run(["git", "rev-parse", "--verify", "-q", ref], capture_output=True, check=False)
+        if known.returncode == 0:
+            seen += 1
+            flags += audit(ref, args.since, owners, agent)
+    if not seen:
+        print("drift-audit: no protected branch found on origin", file=sys.stderr)
+        return 2
+    print("\n".join(f"FLAG {f}" for f in flags) or f"drift-audit: clean ({seen} branches, since {args.since})")
+    return 1 if flags else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,816 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Marketing Agent business config (DRAFT v1, Phase 2)",
+  "description": "Written by the Strategy Agent to businesses/<slug>/config.json. Never contains credentials, only env var names.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "business": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "industry": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "enum": [
+            "b2b",
+            "b2c",
+            "both"
+          ]
+        },
+        "presence": {
+          "enum": [
+            "online",
+            "offline",
+            "hybrid"
+          ]
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA name, e.g. Asia/Kolkata"
+        },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "industry",
+        "model",
+        "presence",
+        "timezone",
+        "languages"
+      ]
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "active",
+        "paused"
+      ],
+      "description": "The pipeline runs only when active. mat sets active after a signed strategy approval."
+    },
+    "playbooks": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "local",
+          "ecommerce",
+          "b2b-saas",
+          "agency",
+          "coach-creator",
+          "restaurant",
+          "healthcare",
+          "real-estate",
+          "education",
+          "custom"
+        ]
+      }
+    },
+    "departments": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "research": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "trend-scout",
+                  "competitor-analyst",
+                  "audience-listener"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        "creative": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "hook-writer",
+                  "hook-judge",
+                  "script-writer",
+                  "copywriter",
+                  "offer-cta",
+                  "compliance-checker"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        "production": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "visual-director",
+                  "video-avatar-generator",
+                  "image-carousel-designer",
+                  "editor",
+                  "quality-scorer"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        "distribution": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "scheduler",
+                  "repurposer",
+                  "community",
+                  "local-seo-gbp"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        "paid_ads": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "ad-creative-builder",
+                  "campaign-planner",
+                  "budget-guard",
+                  "ab-test-manager"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        "messaging": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "flow-builder",
+                  "broadcast-writer",
+                  "send-time-optimizer"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        "growth_sales": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "lead-finder",
+                  "lead-qualifier",
+                  "outreach-sequencer",
+                  "follow-up",
+                  "crm-sync"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        "reputation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "review-requester",
+                  "review-responder",
+                  "referral-loyalty"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        "reporting": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "agents": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "analyst",
+                  "morning-brief",
+                  "learning-loop"
+                ]
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "agents"
+          ],
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "agents": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "agents": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "research",
+        "creative",
+        "production",
+        "distribution",
+        "paid_ads",
+        "messaging",
+        "growth_sales",
+        "reputation",
+        "reporting"
+      ]
+    },
+    "channels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "instagram",
+              "facebook",
+              "linkedin",
+              "youtube",
+              "tiktok",
+              "x",
+              "google_business_profile",
+              "whatsapp",
+              "email",
+              "sms",
+              "website_blog",
+              "google_ads",
+              "meta_ads",
+              "marketplace"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "manual",
+              "connected"
+            ],
+            "description": "manual = files for the owner to post; connected = adapter may act after a signed approval"
+          },
+          "adapter": {
+            "type": "string",
+            "minLength": 1
+          },
+          "items_per_week": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "credential_env": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "description": "NAME of an env var, never its value"
+          }
+        },
+        "required": [
+          "id",
+          "enabled",
+          "mode",
+          "adapter",
+          "items_per_week"
+        ],
+        "if": {
+          "properties": {
+            "mode": {
+              "const": "connected"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "credential_env"
+          ]
+        }
+      }
+    },
+    "production": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "presenter": {
+          "enum": [
+            "owner_on_camera",
+            "avatar",
+            "faceless"
+          ]
+        }
+      },
+      "required": [
+        "presenter"
+      ]
+    },
+    "funnel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attention": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lead": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repeat": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "attention",
+        "lead",
+        "sale",
+        "repeat"
+      ]
+    },
+    "kpis": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "metric": {
+            "type": "string",
+            "minLength": 1
+          },
+          "baseline": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "null = unknown; never guessed"
+          },
+          "target": {
+            "type": "number"
+          },
+          "by": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "metric",
+          "baseline",
+          "target",
+          "by"
+        ]
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "ads_monthly_cap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ai_daily_cap_usd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "currency",
+        "ads_monthly_cap",
+        "ai_daily_cap_usd"
+      ]
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hook_min_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "piece_min_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "max_rewrites": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        }
+      },
+      "required": [
+        "hook_min_score",
+        "piece_min_score",
+        "max_rewrites"
+      ]
+    },
+    "approvals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "approvers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "ids from the local approver key list"
+        },
+        "expires_after_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 720
+        }
+      },
+      "required": [
+        "approvers",
+        "expires_after_hours"
+      ]
+    },
+    "compliance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "regulated": {
+          "type": "boolean"
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "medical",
+              "finance",
+              "legal",
+              "real_estate",
+              "education",
+              "food",
+              "alcohol",
+              "other"
+            ]
+          }
+        }
+      },
+      "required": [
+        "regulated",
+        "categories"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "business",
+    "status",
+    "playbooks",
+    "departments",
+    "channels",
+    "production",
+    "funnel",
+    "kpis",
+    "budget",
+    "quality",
+    "approvals",
+    "compliance"
+  ],
+  "if": {
+    "properties": {
+      "departments": {
+        "properties": {
+          "paid_ads": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "budget": {
+        "properties": {
+          "ads_monthly_cap": {
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    }
+  }
+}

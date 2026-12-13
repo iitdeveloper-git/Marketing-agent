@@ -1,0 +1,137 @@
+{
+  "schema_version": "1",
+  "business": {
+    "slug": "sample-cafe",
+    "name": "Sample Cafe (fictional)",
+    "industry": "cafe",
+    "model": "b2c",
+    "presence": "offline",
+    "timezone": "Asia/Kolkata",
+    "languages": [
+      "Hinglish",
+      "English"
+    ]
+  },
+  "status": "draft",
+  "playbooks": [
+    "local",
+    "restaurant"
+  ],
+  "departments": {
+    "research": {
+      "enabled": true,
+      "agents": [
+        "trend-scout",
+        "competitor-analyst"
+      ]
+    },
+    "creative": {
+      "enabled": true,
+      "agents": [
+        "hook-writer",
+        "hook-judge",
+        "script-writer",
+        "copywriter",
+        "compliance-checker"
+      ]
+    },
+    "production": {
+      "enabled": true,
+      "agents": [
+        "visual-director",
+        "quality-scorer"
+      ]
+    },
+    "distribution": {
+      "enabled": true,
+      "agents": [
+        "scheduler"
+      ]
+    },
+    "paid_ads": {
+      "enabled": false,
+      "agents": []
+    },
+    "messaging": {
+      "enabled": false,
+      "agents": []
+    },
+    "growth_sales": {
+      "enabled": false,
+      "agents": []
+    },
+    "reputation": {
+      "enabled": false,
+      "agents": []
+    },
+    "reporting": {
+      "enabled": true,
+      "agents": [
+        "morning-brief",
+        "learning-loop"
+      ]
+    }
+  },
+  "channels": [
+    {
+      "id": "instagram",
+      "enabled": true,
+      "mode": "manual",
+      "adapter": "manual",
+      "items_per_week": 4
+    },
+    {
+      "id": "google_business_profile",
+      "enabled": true,
+      "mode": "manual",
+      "adapter": "manual",
+      "items_per_week": 2
+    },
+    {
+      "id": "whatsapp",
+      "enabled": true,
+      "mode": "manual",
+      "adapter": "manual",
+      "items_per_week": 1
+    }
+  ],
+  "production": {
+    "presenter": "owner_on_camera"
+  },
+  "funnel": {
+    "attention": "Local food reels",
+    "lead": "WhatsApp opt-in",
+    "sale": "Cafe visit",
+    "repeat": "Weekly WhatsApp offer"
+  },
+  "kpis": [
+    {
+      "metric": "whatsapp_optins",
+      "baseline": null,
+      "target": 200,
+      "by": "2027-03-31"
+    }
+  ],
+  "budget": {
+    "currency": "INR",
+    "ads_monthly_cap": 0,
+    "ai_daily_cap_usd": 2
+  },
+  "compliance": {
+    "regulated": false,
+    "categories": [
+      "food"
+    ]
+  },
+  "quality": {
+    "hook_min_score": 75,
+    "piece_min_score": 70,
+    "max_rewrites": 2
+  },
+  "approvals": {
+    "approvers": [
+      "owner-1"
+    ],
+    "expires_after_hours": 72
+  }
+}

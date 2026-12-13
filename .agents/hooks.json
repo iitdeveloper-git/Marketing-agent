@@ -1,0 +1,24 @@
+{
+  "ecosystem-guardrails": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file|read_file",
+        "hooks": [{"type": "command", "command": "../scripts/agents/guard-check --mode antigravity", "timeout": 10}]
+      }
+    ]
+  },
+  "ecosystem-telemetry": {
+    "SessionStart": [
+      {"type": "command", "command": "../scripts/agents/hook-log --event-type session_start", "timeout": 10}
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [{"type": "command", "command": "../scripts/agents/hook-log", "timeout": 10}]
+      }
+    ],
+    "Stop": [
+      {"type": "command", "command": "../scripts/agents/hook-log --event-type session_stop", "timeout": 10}
+    ]
+  }
+}

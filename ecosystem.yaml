@@ -1,0 +1,95 @@
+# All project-specific settings for the build team. Scripts read this file.
+# The feature engine reads a YAML subset: two levels, inline lists and maps.
+project:
+  name: marketing-agent
+  display_name: Marketing Agent
+  product: Marketing Agent
+  default_branch: main
+  integration_branch: dev
+  console: {connected: false}
+
+team:
+  mode: solo
+  owners: [cyberRuptor]
+  owner_emails: ["goyalnikhil743@gmail.com"]
+  task_claim_in_git: true
+
+agent_identity:
+  git_name: IITDeveloper Agent
+  git_email: agent@iitdeveloper.com
+
+profile: standard
+
+capabilities:
+  project_types: [cli, web-app]
+  vcs_hosting: {state: present, provider: github}
+  ci: {state: present, system: github-actions}
+  tests: {unit: present, integration: partial, e2e: absent, decision_e2e: later}
+  quality_tools: {state: present}
+  security_tools: {secret_scan: present, dependency_audit: present, sast: absent}
+  verify_target: {kind: cli-smoke, command: scripts/agents/verify}
+  deployment: {state: absent, decision: skip}
+
+toolkits:
+  ci: deploykit
+  ci_ref: 5ce27a08f692db8fe8774fddb9ec65211b49417c
+  notify: none
+
+roles_enabled: [cto, manager, product-manager, architect, builder, reviewer, tester, security, ui-ux-designer, docs-writer, verifier]
+
+hosting:
+  provider: github
+  branch_protection_available: false
+
+commands:
+  test: "uv run --locked pytest -q"
+  lint: "uv run --locked ruff check . && uv run --locked ruff format --check ."
+  typecheck: "uv run --locked mypy"
+  verify: "scripts/agents/verify"
+
+guardrails:
+  protected_branches: [main, dev]
+  # Added to the paths AgentKit always protects (scripts/agents/, .claude/, AGENTS.md, ...)
+  enforcement_paths:
+    - product/agents/permissions.yaml
+    - src/marketing_agent/approval.py
+    - src/marketing_agent/isolation.py
+    - src/marketing_agent/adapters/
+  protected_paths: [".env", ".env.*", "**/secrets/**", "**/*.pem", "**/*.key"]
+
+autonomy:
+  level: A
+  mode: gated
+  max_parallel_builders: 2
+  max_retries_per_task: 3
+
+budget:
+  daily_usd_soft_cap: 5
+  max_run_hours_per_night: 0
+  max_debate_rounds: 2
+
+review:
+  builder_runtime: claude
+  reviewer_runtime: claude
+  adversarial: true
+
+models:
+  fast: [manager, docs-writer]
+  default: [product-manager, tester, ui-ux-designer, verifier]
+  strong: [cto, architect, reviewer, security]
+
+quality:
+  ledger: logs/mistakes.jsonl
+  max_diff_lines: 300
+  coaching_dir: docs/agent-ecosystem/coaching
+
+logs:
+  commit: [discussions, digest, decisions, mistakes]
+  ignore: [events, dashboard]
+  raw_retention_days: 30
+
+telemetry:
+  schema_version: "1.0"
+  level: metadata
+  console_url_env: AGENTKIT_CONSOLE_URL
+  ingest_token_env: AGENTKIT_INGEST_TOKEN

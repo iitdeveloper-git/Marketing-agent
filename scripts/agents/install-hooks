@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Installs the git hooks. They apply to every worktree and whoever commits, AI or not.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+HOOKS="$(git -C "$ROOT" rev-parse --path-format=absolute --git-path hooks)"
+mkdir -p "$HOOKS"
+git -C "$ROOT" config extensions.worktreeConfig true
+
+cat > "$HOOKS/pre-commit" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+BRANCH="$(git symbolic-ref --short -q HEAD || true)"
+if [[ "$BRANCH" == "main" || "$BRANCH" == "dev" ]]; then
+  echo "GUARDRAIL BLOCKED: commit on protected branch '$BRANCH'; use a task branch" >&2
+  exit 1
+fi
+"$ROOT/scripts/agents/guard-check" --staged
+"$ROOT/scripts/agents/gate" --fast
+HOOK
+
+cat > "$HOOKS/commit-msg" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+FIRST="$(head -n 1 "$1")"
+case "$FIRST" in "Merge "*|"Revert "*|"fixup! "*) exit 0 ;; esac
+if ! [[ "$FIRST" =~ ^(feat|fix|docs|test|refactor|chore|ci|perf)(\([a-z0-9-]+\))?:\ .+ ]] || (( ${#FIRST} > 100 )); then
+  echo "GUARDRAIL BLOCKED: commit message must look like 'feat(area): summary', 100 characters at most" >&2
+  exit 1
+fi
+HOOK
+
+cat > "$HOOKS/pre-push" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+while read -r _ local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/dev)
+      echo "GUARDRAIL BLOCKED: direct push to protected branch '${remote_ref#refs/heads/}'; use a pull request" >&2
+      exit 1 ;;
+    refs/tags/*) echo "GUARDRAIL BLOCKED: pushing tags is an owner action" >&2; exit 1 ;;
+  esac
+  if [[ "$local_sha" =~ ^0+$ ]]; then
+    echo "GUARDRAIL BLOCKED: deleting a remote branch needs the owner" >&2; exit 1
+  fi
+  if ! [[ "$remote_sha" =~ ^0+$ ]] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "GUARDRAIL BLOCKED: force-push is forbidden" >&2; exit 1
+  fi
+done
+HOOK
+
+# New task worktrees get the agent's identity, so agent commits never carry an owner's name.
+cat > "$HOOKS/post-checkout" <<'HOOK'
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+case "$ROOT" in */.worktrees/*) ;; *) exit 0 ;; esac
+value() { sed -n "s/^  $1: *//p" "$ROOT/ecosystem.yaml" | head -n 1; }
+if [[ -f "$ROOT/ecosystem.yaml" ]]; then
+  git config --worktree user.name "$(value git_name)"
+  git config --worktree user.email "$(value git_email)"
+fi
+HOOK
+
+chmod +x "$HOOKS"/pre-commit "$HOOKS"/commit-msg "$HOOKS"/pre-push "$HOOKS"/post-checkout
+echo "git hooks installed in $HOOKS"

@@ -1,0 +1,133 @@
+{
+  "schema_version": "1",
+  "business": {
+    "slug": "sample-saas",
+    "name": "Sample SaaS (fictional)",
+    "industry": "b2b software",
+    "model": "b2b",
+    "presence": "online",
+    "timezone": "Europe/London",
+    "languages": [
+      "English"
+    ]
+  },
+  "status": "draft",
+  "playbooks": [
+    "b2b-saas"
+  ],
+  "departments": {
+    "research": {
+      "enabled": true,
+      "agents": [
+        "trend-scout",
+        "competitor-analyst"
+      ]
+    },
+    "creative": {
+      "enabled": true,
+      "agents": [
+        "hook-writer",
+        "hook-judge",
+        "script-writer",
+        "copywriter",
+        "compliance-checker"
+      ]
+    },
+    "production": {
+      "enabled": true,
+      "agents": [
+        "visual-director",
+        "quality-scorer"
+      ]
+    },
+    "distribution": {
+      "enabled": true,
+      "agents": [
+        "scheduler"
+      ]
+    },
+    "paid_ads": {
+      "enabled": false,
+      "agents": []
+    },
+    "messaging": {
+      "enabled": false,
+      "agents": []
+    },
+    "growth_sales": {
+      "enabled": false,
+      "agents": []
+    },
+    "reputation": {
+      "enabled": false,
+      "agents": []
+    },
+    "reporting": {
+      "enabled": true,
+      "agents": [
+        "morning-brief",
+        "learning-loop"
+      ]
+    }
+  },
+  "channels": [
+    {
+      "id": "linkedin",
+      "enabled": true,
+      "mode": "manual",
+      "adapter": "manual",
+      "items_per_week": 4
+    },
+    {
+      "id": "website_blog",
+      "enabled": true,
+      "mode": "manual",
+      "adapter": "manual",
+      "items_per_week": 1
+    },
+    {
+      "id": "email",
+      "enabled": true,
+      "mode": "manual",
+      "adapter": "manual",
+      "items_per_week": 1
+    }
+  ],
+  "production": {
+    "presenter": "faceless"
+  },
+  "funnel": {
+    "attention": "LinkedIn posts",
+    "lead": "Guide download",
+    "sale": "Demo call",
+    "repeat": "Product newsletter"
+  },
+  "kpis": [
+    {
+      "metric": "demo_bookings",
+      "baseline": null,
+      "target": 20,
+      "by": "2027-03-31"
+    }
+  ],
+  "budget": {
+    "currency": "GBP",
+    "ads_monthly_cap": 0,
+    "ai_daily_cap_usd": 2
+  },
+  "compliance": {
+    "regulated": false,
+    "categories": []
+  },
+  "quality": {
+    "hook_min_score": 75,
+    "piece_min_score": 70,
+    "max_rewrites": 2
+  },
+  "approvals": {
+    "approvers": [
+      "owner-1"
+    ],
+    "expires_after_hours": 72
+  }
+}
