@@ -373,6 +373,8 @@ def check_command(command: str, cwd: str | None = None) -> str | None:
 
 
 def log(event: str, tool: str, summary: str) -> None:
+    if event == "guardrail_blocked":  # a path can carry a client's name; only the screen shows it
+        summary = re.sub(r"businesses[/\\].*", "businesses/[hidden]", summary.split(": ", 1)[0], flags=re.S | re.I)
     logger = SCRIPT_DIR / "log-event"
     subprocess.run(
         [sys.executable, str(logger), "--event-type", event, "--tool", tool, "--summary", summary, "--result", event],
