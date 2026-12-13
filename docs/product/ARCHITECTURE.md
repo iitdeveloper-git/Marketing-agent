@@ -169,7 +169,7 @@ Same idea as AgentKit: the files are the source of truth, and the UI is a local 
 
 ## 7. Config schema
 
-- Draft schema: [config.schema.json](config.schema.json)
+- Schema: [config.schema.json](../../product/schemas/config.schema.json)
 - Samples: [café](examples/sample-cafe.config.json), [B2B SaaS](examples/sample-saas.config.json)
 
 It rejects unknown keys, unsafe business slugs, secrets in place of env var names, paid ads with a zero budget, agents in the wrong department and a missing approver.

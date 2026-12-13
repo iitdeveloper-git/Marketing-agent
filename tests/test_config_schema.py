@@ -1,14 +1,18 @@
 import json
+import subprocess
+import sys
+import zipfile
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import ROOT
-from jsonschema import Draft202012Validator
+
+from marketing_agent.validate import config_problems
 
 Config = dict[str, Any]
 PRODUCT = ROOT / "docs" / "product"
-validator = Draft202012Validator(json.loads((PRODUCT / "config.schema.json").read_text(encoding="utf-8")))
 
 
 def sample(name: str) -> Config:
@@ -22,30 +26,76 @@ def enable_ads(config: Config) -> None:
 
 @pytest.mark.parametrize("name", ["sample-cafe", "sample-saas"])
 def test_samples_are_valid(name: str) -> None:
-    assert list(validator.iter_errors(sample(name))) == []
+    assert config_problems(sample(name), slug=name) == []
 
 
 def test_ads_are_allowed_with_a_budget() -> None:
     config = sample("sample-cafe")
     enable_ads(config)
     config["budget"]["ads_monthly_cap"] = 100
-    assert validator.is_valid(config)
+    assert config_problems(config) == []
 
 
 BROKEN: list[tuple[str, Callable[[Config], object]]] = [
-    ("ads without a budget", enable_ads),
-    ("path in the slug", lambda c: c["business"].update(slug="../other")),
-    ("unknown key", lambda c: c.update(api_key="x")),
-    ("secret instead of a variable name", lambda c: c["channels"][0].update(credential_env="sk-live-123")),
-    ("connected without credentials", lambda c: c["channels"][0].update(mode="connected")),
-    ("agent in the wrong department", lambda c: c["departments"]["research"]["agents"].append("copywriter")),
-    ("agent in a disabled department", lambda c: c["departments"]["reputation"]["agents"].append("review-responder")),
-    ("no approver", lambda c: c["approvals"].update(approvers=[])),
+    ("budget.ads_monthly_cap", enable_ads),
+    ("business.slug", lambda c: c["business"].update(slug="../other")),  # path in the slug
+    ("config", lambda c: c.update(api_key="x")),  # unknown key
+    ("channels.0.credential_env", lambda c: c["channels"][0].update(credential_env="sk-live-123")),
+    ("channels.0.credential_env", lambda c: c["channels"][0].update(mode="connected")),  # connected without credentials
+    ("departments.research.agents.2", lambda c: c["departments"]["research"]["agents"].append("copywriter")),
+    ("departments.reputation.agents", lambda c: c["departments"]["reputation"]["agents"].append("review-responder")),
+    ("approvals.approvers", lambda c: c["approvals"].update(approvers=[])),  # no approver
 ]
 
 
-@pytest.mark.parametrize(("name", "damage"), BROKEN, ids=[name for name, _ in BROKEN])
-def test_broken_configs_are_rejected(name: str, damage: Callable[[Config], object]) -> None:
+@pytest.mark.parametrize(("field", "damage"), BROKEN)
+def test_broken_configs_name_the_field(field: str, damage: Callable[[Config], object]) -> None:
     config = sample("sample-cafe")
     damage(config)
-    assert not validator.is_valid(config)
+    problems = config_problems(config)
+    assert len(problems) == 1
+    assert problems[0].startswith(f"{field}: ")
+
+
+def test_the_slug_must_match_the_folder() -> None:
+    assert config_problems(sample("sample-cafe"), slug="other") == [
+        "business.slug: must be 'other', the name of the business's folder"
+    ]
+
+
+@pytest.mark.parametrize("zone", ["Mars/Base", "Asia", "../etc/passwd", ""])
+def test_unknown_time_zones_are_refused(zone: str) -> None:
+    config = sample("sample-cafe")
+    config["business"]["timezone"] = zone
+    assert any(line.startswith("business.timezone: ") for line in config_problems(config))
+
+
+def test_rejected_values_are_never_repeated() -> None:
+    config = sample("sample-cafe")
+    config["channels"][0]["credential_env"] = "sk-live-123"
+    config["business"]["timezone"] = "sk-live-123"
+    config["business"]["slug"] = "sk-live-123!"
+    config["status"] = "sk-live-123"
+    config["sk-live-123"] = "sk-live-123"
+    problems = config_problems(config, slug="sample-cafe")
+    assert len(problems) >= 5
+    assert "sk-live" not in " ".join(problems)
+
+
+@pytest.mark.parametrize("config", [None, [], "text", {}, {"business": 3}])
+def test_any_input_gives_messages_and_no_crash(config: object) -> None:
+    assert config_problems(config, slug="x")
+
+
+def test_the_built_package_carries_the_schema(tmp_path: Path) -> None:
+    """Uses the wheel's own files from another folder, so the repository cannot help."""
+    subprocess.run(["uv", "build", "--quiet", "--wheel", "--out-dir", str(tmp_path), str(ROOT)], check=True)
+    package = tmp_path / "unpacked"
+    zipfile.ZipFile(next(tmp_path.glob("*.whl"))).extractall(package)
+    code = "from marketing_agent import validate; print(validate.__file__, validate.config_problems({}))"
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, env={"PYTHONPATH": str(package)}, capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(str(package.resolve()))
+    assert "business: is missing" in result.stdout
