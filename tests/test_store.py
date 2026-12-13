@@ -313,7 +313,7 @@ def test_a_file_that_is_not_regular_is_refused_at_once(store: Store, name: str, 
     target = store.create("odd").root / name
     target.unlink(missing_ok=True)
     make(target)
-    with pytest.raises(StoreError, match=f"^odd: {name}: "):
+    with pytest.raises(StoreError, match=f"^odd: {name}: is not a regular file; "):
         store.open("odd")
     assert store.names() == ["good"]
 
@@ -367,6 +367,7 @@ def test_a_wrong_config_is_refused_through_a_link(cafe: Business, chain: bool) -
     for name in ("config.json", "real.json"):
         with pytest.raises(StoreError, match="status: is missing"):
             cafe.write(name, "{}")
+        assert cafe.read("real.json") == good
     cafe.write("config.json", good)
     assert (cafe.root / "config.json").is_symlink()
     assert cafe.read("real.json") == good
@@ -444,19 +445,18 @@ def test_the_text_reaches_the_disk_before_the_old_file_is_replaced(
     fsync, replace, steps = os.fsync, os.replace, []
 
     def record_fsync(handle: int) -> None:
-        steps.append((os.fstat(handle).st_ino, os.fstat(handle).st_size))
+        steps.append(("fsync", os.fstat(handle).st_ino, os.fstat(handle).st_size))
         fsync(handle)
 
     def record_replace(source: Any, target: Any) -> None:
-        steps.append((os.stat(source).st_ino, os.stat(source).st_size))
+        steps.append(("replace", os.stat(source).st_ino, os.stat(source).st_size))
         replace(source, target)
 
     monkeypatch.setattr(os, "fsync", record_fsync)
     monkeypatch.setattr(os, "replace", record_replace)
     cafe.write(VOICE, "x" * 100)
-    assert len(steps) == 2
-    assert steps[0] == steps[1]
-    assert steps[0][1] == 100
+    same_file = steps[0][1]
+    assert steps == [("fsync", same_file, 100), ("replace", same_file, 100)]
 
 
 @needs_permissions
@@ -471,6 +471,25 @@ def test_an_unreadable_store_is_not_an_empty_one(store: Store, cafe: Business, m
             with pytest.raises(StoreError, match="^the folder that holds all businesses cannot be read: ") as caught:
                 attempt()
             assert str(store.root) not in str(caught.value)
+    finally:
+        store.root.chmod(0o700)
+
+
+@needs_permissions
+def test_a_store_that_closes_during_listing_is_not_empty(
+    store: Store, cafe: Business, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = os.listdir
+
+    def close_after(folder: Any) -> list[str]:
+        found = real(folder)
+        store.root.chmod(0)
+        return found
+
+    monkeypatch.setattr(os, "listdir", close_after)
+    try:
+        with pytest.raises(StoreError, match="^the folder that holds all businesses cannot be read: "):
+            store.names()
     finally:
         store.root.chmod(0o700)
 

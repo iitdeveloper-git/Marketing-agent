@@ -1,6 +1,7 @@
 """Keeps each business in its own folder, `<root>/<slug>/`, and refuses any path that leaves it."""
 
 import contextlib
+import errno
 import json
 import os
 import re
@@ -38,6 +39,10 @@ class StoreError(Exception):
     """Something the owner can fix. The message never repeats a file's contents or a full path."""
 
 
+class _StoreUnreadable(StoreError):
+    """No business can be read. `names` must not take this for one bad business."""
+
+
 def _reason(error: OSError) -> str:
     return error.strerror or "the file system refused"  # never str(error): it can hold the full path
 
@@ -64,12 +69,13 @@ class Business:
 
     def read(self, name: str) -> str:
         target, label = self.path(name), f"{self.slug}: {_shown(name)}"
+        irregular = StoreError(f"{label}: is not a regular file; replace it with a normal text file")
         try:
             # The file may have been swapped since path() looked: never wait for a pipe, never follow a new link.
             handle = os.open(target, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_NOCTTY)
             try:
                 if not stat.S_ISREG(os.fstat(handle).st_mode):
-                    raise StoreError(f"{label}: is not a regular file; replace it with a normal text file")
+                    raise irregular
                 with open(handle, "rb", closefd=False) as file:
                     return file.read().decode("utf-8")
             finally:
@@ -77,6 +83,8 @@ class Business:
         except FileNotFoundError:
             raise StoreError(f"{label}: does not exist") from None
         except OSError as error:
+            if error.errno in (errno.ENXIO, errno.EOPNOTSUPP):  # a socket cannot even be opened
+                raise irregular from None
             raise StoreError(f"{label}: cannot be read: {_reason(error)}") from None
         except UnicodeDecodeError:
             raise StoreError(f"{label}: cannot be read as text; save it as UTF-8 text") from None
@@ -183,11 +191,13 @@ class Store:
             raise self._unreadable(error) from None
 
     def _unreadable(self, error: OSError) -> StoreError:
-        return StoreError(f"the folder that holds all businesses cannot be read: {_reason(error)}")
+        return _StoreUnreadable(f"the folder that holds all businesses cannot be read: {_reason(error)}")
 
     def _is_valid(self, name: str) -> bool:
         try:
             self.open(name)
+        except _StoreUnreadable:
+            raise
         except StoreError:
             return False
         return True
