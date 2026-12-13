@@ -54,6 +54,7 @@ def test_business_data_is_refused(hooked: Repo) -> None:
     result = hooked.run("git", "commit", "-m", "docs: x")
     assert result.returncode != 0
     assert "real business data" in result.stderr
+    assert "real-client" not in (hooked.path / "logs/events.jsonl").read_text(encoding="utf-8")
 
 
 def test_protected_branch_and_message_format(hooked: Repo) -> None:

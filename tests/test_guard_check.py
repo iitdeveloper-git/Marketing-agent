@@ -204,3 +204,25 @@ def test_antigravity_paths_start_at_the_repository_root() -> None:
 
     assert decide("README.md") == "allow"
     assert decide("AGENTS.md") == "deny"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"tool_name": "Bash", "tool_input": {"command": "cat businesses/acme-corp/.env"}},
+        {"tool_name": "Bash", "tool_input": {"command": "cd businesses && cat 'acme-corp/My Notes/.env'"}},
+        {"tool_name": "Bash", "tool_input": {"command": "rm -rf businesses/acme-corp"}},
+        {"tool_name": "Write", "tool_input": {"file_path": "businesses/acme-corp/CLAUDE.md"}},
+        {"tool_name": "Write", "tool_input": {"file_path": "/Users/someone/acme-corp/notes.md"}},
+    ],
+)
+def test_a_blocked_action_never_logs_a_client_name(
+    payload: dict[str, object], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    logged: list[str] = []
+    monkeypatch.setattr(guard.subprocess, "run", lambda command, **_: logged.extend(command))
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload | {"cwd": str(ROOT)})))
+    guard.run_hook("claude")
+    assert "acme-corp" in capsys.readouterr().out  # the person at the screen still sees the full reason
+    assert "guardrail_blocked" in logged
+    assert "acme" not in " ".join(logged)
