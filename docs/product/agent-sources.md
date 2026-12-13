@@ -52,8 +52,8 @@ One `Source` line per file used, or `- Source: written by us`. `Read, not used` 
 - Source: https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/sales/sales-outbound-strategist.md (Building an ICP That Actually Works)
 - Kept: purpose, offer and promise questions; traits with when to use, words to use and avoid; the layout of paired right and wrong voice lines; buying event, current workaround and who is not a customer.
 - Dropped: visual identity, trademark, account tiers, email sequences (not this job); win and reply rates (no checkable source); revenue and tools as compulsory filters (wrong for local shops); the voice examples (personal claims).
-- Written by us: the whole interview, because no source has one: website first, confirmation of each fact, question limits, skip rules, file order, conflicts and owner-only answers.
-- Tools for T-16: read public pages of the business's own site and pages it links to; read the template and current Brand Brain; write the 11 files after the owner's yes; keep `facts` for the next run (no file for them is decided yet). Runs in: main conversation
+- Written by us: the whole interview, because no source has one: opening like a professional call, best seller and menu before prices, confirmation of each fact, question limits, skip rules, file order, conflicts and owner-only answers.
+- Tools for T-16: read the owner's price list, as text or a link, and public pages of the business's own site and pages it links to; read the template and current Brand Brain; write the 11 files after the owner's yes; keep `facts` for the next run (no file for them is decided yet). Runs in: main conversation
 
 ## strategy
 - Source: https://github.com/msitarzewski/agency-agents/blob/dca2ec4dfad654e7e0b355786aa79566ecdeb7d1/specialized/business-strategist.md (Critical Rules You Must Follow: 1, 3, 6; Your Workflow Process: steps 1-3)
