@@ -1,7 +1,10 @@
 import json
 import os
 import shutil
-from collections.abc import Callable
+import signal
+import socket
+import stat
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +15,23 @@ from marketing_agent.store import BRAIN_FILES, SLUG, Business, Store, StoreError
 
 SPEC_FILES = ["profile", "offers", "icp", "voice", "channels", "goals", "competitors", "compliance"]
 SPEC_FILES += ["customer-language", "content-pillars", "learnings"]
+
+
+needs_permissions = pytest.mark.skipif(os.geteuid() == 0, reason="root may read everything")
+
+
+@pytest.fixture(autouse=True)
+def time_limit() -> Iterator[None]:
+    """A test that hangs fails. Not with TimeoutError: that is an OSError, which the store would convert."""
+
+    def stop(*_: object) -> None:
+        pytest.fail("took too long")
+
+    before = signal.signal(signal.SIGALRM, stop)
+    signal.alarm(10)
+    yield
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, before)
 
 
 def sample() -> dict[str, Any]:
@@ -137,8 +157,12 @@ def test_a_linked_business_is_not_opened_listed_or_created_over(store: Store, ca
 # ---------------------------------------------------------------- unfinished creation
 
 
-@pytest.mark.parametrize("error", [OSError("disk full"), KeyboardInterrupt()])
-def test_a_failed_creation_leaves_nothing(store: Store, monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
+@pytest.mark.parametrize(
+    ("error", "expected"), [(OSError("disk full"), StoreError), (KeyboardInterrupt(), KeyboardInterrupt)]
+)
+def test_a_failed_creation_leaves_nothing(
+    store: Store, monkeypatch: pytest.MonkeyPatch, error: BaseException, expected: type[BaseException]
+) -> None:
     real, copied = shutil.copyfile, []
 
     def fail_halfway(source: Any, target: Any) -> Any:
@@ -148,7 +172,7 @@ def test_a_failed_creation_leaves_nothing(store: Store, monkeypatch: pytest.Monk
         return real(source, target)
 
     monkeypatch.setattr(shutil, "copyfile", fail_halfway)
-    with pytest.raises(type(error)):
+    with pytest.raises(expected):
         store.create("sample-cafe")
     assert len(copied) == 5
     assert everything_in(store.root) == []
@@ -161,7 +185,7 @@ def test_a_failed_last_step_leaves_nothing(store: Store, monkeypatch: pytest.Mon
         raise PermissionError("no")
 
     monkeypatch.setattr(os, "rename", fail)
-    with pytest.raises(PermissionError):
+    with pytest.raises(StoreError, match="^sample-cafe: cannot be created: "):
         store.create("sample-cafe")
     assert everything_in(store.root) == []
 
@@ -256,7 +280,212 @@ def test_an_interrupted_write_keeps_the_old_file(cafe: Business, monkeypatch: py
         raise OSError("power cut")
 
     monkeypatch.setattr(os, "replace", fail)
-    with pytest.raises(OSError, match="power cut"):
+    with pytest.raises(StoreError, match="brand-brain/voice.md: cannot be saved: "):
         cafe.write("brand-brain/voice.md", "new")
     assert cafe.read("brand-brain/voice.md") == "old"
     assert everything_in(cafe.root) == before
+
+
+# ---------------------------------------------------------------- unusual files
+
+VOICE = "brand-brain/voice.md"
+
+
+def make_socket(path: Path) -> None:
+    before = Path.cwd()
+    os.chdir(path.parent)  # the full path is too long for a socket
+    try:
+        with socket.socket(socket.AF_UNIX) as made:
+            made.bind(path.name)
+    finally:
+        os.chdir(before)
+
+
+def make_linked_pipe(path: Path) -> None:
+    os.mkfifo(path.with_name("pipe"))
+    path.symlink_to("pipe")
+
+
+@pytest.mark.parametrize("name", [VOICE, "config.json"])
+@pytest.mark.parametrize("make", [os.mkfifo, make_linked_pipe, Path.mkdir, make_socket])
+def test_a_file_that_is_not_regular_is_refused_at_once(store: Store, name: str, make: Callable[[Path], object]) -> None:
+    store.create("good")
+    target = store.create("odd").root / name
+    target.unlink(missing_ok=True)
+    make(target)
+    with pytest.raises(StoreError, match=f"^odd: {name}: "):
+        store.open("odd")
+    assert store.names() == ["good"]
+
+
+def test_a_device_is_refused(cafe: Business, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(os, "fstat", lambda _: os.stat_result([stat.S_IFCHR, *[0] * 9]))
+    with pytest.raises(StoreError, match="is not a regular file; replace it with a normal text file"):
+        cafe.read(VOICE)
+
+
+@pytest.mark.parametrize("swap", ["pipe", "link"])
+def test_a_file_swapped_just_before_the_open_is_refused(
+    store: Store, cafe: Business, monkeypatch: pytest.MonkeyPatch, swap: str
+) -> None:
+    other = store.create("other")
+    other.write(VOICE, "their secret")
+    target, real = cafe.root / VOICE, os.open
+    swapped: list[Path] = []
+
+    def swap_first(path: Any, *args: Any, **kwargs: Any) -> int:
+        if not swapped:
+            swapped.append(path)
+            target.unlink()
+            os.mkfifo(target) if swap == "pipe" else target.symlink_to(other.root / VOICE)
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", swap_first)
+    with pytest.raises(StoreError) as caught:
+        cafe.read(VOICE)
+    assert swapped == [target]
+    assert "secret" not in str(caught.value)
+
+
+def test_links_inside_a_business_still_open(store: Store, cafe: Business) -> None:
+    cafe.write("notes/real.md", "ours")
+    (cafe.root / VOICE).unlink()
+    (cafe.root / VOICE).symlink_to("../notes/link.md")
+    (cafe.root / "notes/link.md").symlink_to(cafe.root / "notes/real.md")
+    assert store.open("sample-cafe").read(VOICE) == "ours"
+
+
+# ---------------------------------------------------------------- linked config
+
+
+@pytest.mark.parametrize("chain", [False, True])
+def test_a_wrong_config_is_refused_through_a_link(cafe: Business, chain: bool) -> None:
+    good = json.dumps(sample())
+    cafe.write("real.json", good)
+    (cafe.root / "middle.json").symlink_to("real.json")
+    (cafe.root / "config.json").symlink_to("middle.json" if chain else "real.json")
+    for name in ("config.json", "real.json"):
+        with pytest.raises(StoreError, match="status: is missing"):
+            cafe.write(name, "{}")
+    cafe.write("config.json", good)
+    assert (cafe.root / "config.json").is_symlink()
+    assert cafe.read("real.json") == good
+
+
+@pytest.mark.parametrize("target", ["../elsewhere.json", "config.json"])
+def test_a_bad_config_link_does_not_block_other_files(cafe: Business, target: str) -> None:
+    (cafe.root / "config.json").symlink_to(target)
+    cafe.write(VOICE, "new")
+    assert cafe.read(VOICE) == "new"
+
+
+def test_another_spelling_of_the_config_is_checked_too(cafe: Business) -> None:
+    with pytest.raises(StoreError, match="status: is missing"):
+        cafe.write("CONFIG.JSON", "{}")
+
+
+# ---------------------------------------------------------------- clear errors
+
+
+def test_file_system_errors_are_explained_without_the_path(store: Store, cafe: Business) -> None:
+    cases: list[tuple[Callable[[], object], str]] = [
+        (lambda: cafe.write("brand-brain", "x"), "^sample-cafe: brand-brain: cannot be saved: "),
+        (lambda: cafe.write(f"{VOICE}/x", "x"), "cannot be saved: "),
+        (lambda: cafe.read(f"{VOICE}/x"), "cannot be read: Not a directory"),
+        (lambda: cafe.write("a" * 300, "x"), "cannot be saved: File name too long"),
+        (Store(cafe.root / VOICE).names, "^the folder that holds all businesses cannot be read: Not a dir"),
+        (lambda: Store(cafe.root / VOICE).create("x"), "^x: cannot be created: "),
+    ]
+    before = everything_in(store.root)
+    for attempt, message in cases:
+        with pytest.raises(StoreError, match=message) as caught:
+            attempt()
+        assert str(store.root) not in str(caught.value)
+    assert everything_in(store.root) == before
+
+
+def test_an_error_without_a_reason_does_not_show_its_text(cafe: Business, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_: object) -> None:
+        raise OSError("/secret/path")
+
+    monkeypatch.setattr(os, "replace", fail)
+    with pytest.raises(StoreError) as caught:
+        cafe.write(VOICE, "new")
+    assert str(caught.value) == f"sample-cafe: {VOICE}: cannot be saved: the file system refused"
+
+
+def test_text_that_cannot_be_encoded_is_refused_before_anything_is_made(cafe: Business) -> None:
+    before = everything_in(cafe.root)
+    with pytest.raises(StoreError, match="characters that are not valid") as caught:
+        cafe.write("new/draft.md", "private \ud800")
+    assert "private" not in str(caught.value)
+    assert everything_in(cafe.root) == before
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_ctrl_c_during_a_write_passes_through(cafe: Business, monkeypatch: pytest.MonkeyPatch, finished: bool) -> None:
+    real, before = os.replace, everything_in(cafe.root)
+
+    def interrupt(source: Any, target: Any) -> None:
+        if finished:
+            real(source, target)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(os, "replace", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        cafe.write(VOICE, "new")
+    assert everything_in(cafe.root) == before
+    assert (cafe.read(VOICE) == "new") == finished
+
+
+def test_the_text_reaches_the_disk_before_the_old_file_is_replaced(
+    cafe: Business, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fsync, replace, steps = os.fsync, os.replace, []
+
+    def record_fsync(handle: int) -> None:
+        steps.append((os.fstat(handle).st_ino, os.fstat(handle).st_size))
+        fsync(handle)
+
+    def record_replace(source: Any, target: Any) -> None:
+        steps.append((os.stat(source).st_ino, os.stat(source).st_size))
+        replace(source, target)
+
+    monkeypatch.setattr(os, "fsync", record_fsync)
+    monkeypatch.setattr(os, "replace", record_replace)
+    cafe.write(VOICE, "x" * 100)
+    assert len(steps) == 2
+    assert steps[0] == steps[1]
+    assert steps[0][1] == 100
+
+
+@needs_permissions
+@pytest.mark.parametrize("mode", [0o000, 0o400, 0o100])
+def test_an_unreadable_store_is_not_an_empty_one(store: Store, cafe: Business, mode: int) -> None:
+    attempts: list[Callable[[], object]] = [store.names]
+    if mode != 0o100:  # with only permission to enter, one business can still be opened
+        attempts.append(lambda: store.open("sample-cafe"))
+    store.root.chmod(mode)
+    try:
+        for attempt in attempts:
+            with pytest.raises(StoreError, match="^the folder that holds all businesses cannot be read: ") as caught:
+                attempt()
+            assert str(store.root) not in str(caught.value)
+    finally:
+        store.root.chmod(0o700)
+
+
+@needs_permissions
+def test_one_unreadable_business_is_only_skipped(store: Store, cafe: Business) -> None:
+    closed = store.create("closed").root
+    closed.chmod(0)
+    try:
+        assert store.names() == ["sample-cafe"]
+    finally:
+        closed.chmod(0o700)
+
+
+def test_a_file_name_cannot_fake_a_message(cafe: Business) -> None:
+    with pytest.raises(StoreError) as caught:
+        cafe.read("x\nfake\x1b[2J/आवाज़.md")
+    assert str(caught.value) == "sample-cafe: x\\nfake\\x1b[2J/आवाज़.md: does not exist"
