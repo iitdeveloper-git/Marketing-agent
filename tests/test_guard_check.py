@@ -7,6 +7,7 @@ import pytest
 from conftest import AGENTS, ROOT, load_script
 
 guard = load_script("guard-check")
+REAL_LOG = guard.log
 
 BLOCKED = [
     ("git push origin main", "protected branch"),
@@ -220,6 +221,7 @@ def test_a_blocked_action_never_logs_a_client_name(
     payload: dict[str, object], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     logged: list[str] = []
+    monkeypatch.setattr(guard, "log", REAL_LOG)
     monkeypatch.setattr(guard.subprocess, "run", lambda command, **_: logged.extend(command))
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload | {"cwd": str(ROOT)})))
     guard.run_hook("claude")
