@@ -126,7 +126,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -145,7 +146,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -193,7 +195,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -212,7 +215,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -259,7 +263,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -278,7 +283,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -324,7 +330,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -343,7 +350,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -389,7 +397,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -408,7 +417,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -453,7 +463,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -472,7 +483,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -519,7 +531,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -538,7 +551,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -583,7 +597,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -602,7 +617,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -647,7 +663,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -666,7 +683,8 @@
                 },
                 "required": [
                   "enabled"
-                ]
+                ],
+                "type": "object"
               },
               "then": {
                 "properties": {
@@ -756,7 +774,8 @@
           },
           "required": [
             "mode"
-          ]
+          ],
+          "type": "object"
         },
         "then": {
           "required": [
@@ -973,17 +992,20 @@
             },
             "required": [
               "enabled"
-            ]
+            ],
+            "type": "object"
           }
         },
         "required": [
           "paid_ads"
-        ]
+        ],
+        "type": "object"
       }
     },
     "required": [
       "departments"
-    ]
+    ],
+    "type": "object"
   },
   "then": {
     "properties": {

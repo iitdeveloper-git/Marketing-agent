@@ -1,8 +1,9 @@
+import copy
 import json
 import subprocess
 import sys
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +72,35 @@ def test_a_missing_or_mistyped_switch_gives_one_message() -> None:
         damage(config)
         problems = config_problems(config)
         assert [line[: len(start)] for line in problems] == [start]
+
+
+def places(node: object, path: tuple[str | int, ...] = ()) -> Iterator[tuple[str | int, ...]]:
+    """The path of every setting in a config, at every depth."""
+    pairs = node.items() if isinstance(node, dict) else enumerate(node) if isinstance(node, list) else ()
+    for key, value in pairs:
+        yield (*path, key)
+        yield from places(value, (*path, key))
+
+
+@pytest.mark.parametrize("name", ["sample-cafe", "sample-saas"])
+def test_breaking_any_setting_only_blames_that_setting(name: str) -> None:
+    removed = object()
+    for path in places(sample(name)):
+        for bad in (removed, None, False, "?", [], {}, -1, 10**400, float("inf"), float("nan")):
+            config = copy.deepcopy(sample(name))
+            parent: Any = config
+            for key in path[:-1]:
+                parent = parent[key]
+            if bad is removed:
+                del parent[path[-1]]
+            else:
+                parent[path[-1]] = bad
+            field = ".".join(map(str, path))
+            problems = config_problems(config)
+            blamed = [line for line in problems if line.startswith((f"{field}: ", f"{field}."))]
+            if blamed:  # otherwise the value is allowed here, or the list simply became shorter
+                assert problems == blamed, (field, bad)
+                assert sum(line.startswith(f"{field}: ") for line in problems) <= 1, (field, bad)
 
 
 @pytest.mark.parametrize("cap", [float("nan"), float("inf"), True])
