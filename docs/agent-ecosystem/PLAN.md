@@ -187,6 +187,18 @@ Size: S under 100 changed lines, M under 300. Tasks bigger than that are split w
 
 T-30 and T-31 can start during Milestone 2, so you approve in a UI as early as possible. Until T-31, approval is signed in your own terminal.
 
+### Design notes from FEAT-004
+
+- T-11/T-12: warn at 80% of `ai_daily_cap_usd`; stop at 100%.
+- T-13/T-14: pending → approved / rejected / revision requested → resubmitted. A resubmitted item needs a new signature.
+- T-15: block other businesses' folders for reading, writing, searching and links, in subagents **and** the main conversation. Decide on web and connector (MCP) tools, which today's hook does not cover.
+- T-16, files: package `product/agents` and `THIRD_PARTY_NOTICES.md` in the wheel together and extend the wheel test; add `name` and `description` to generated agents; generate none for onboarding and strategy; run the format checks again at setup.
+- T-16, tools: tools come only from `permissions.yaml`; refuse front matter in a source and an agent without an entry; always write an explicit tools list, because without one a subagent inherits the session's tools ([docs](https://code.claude.com/docs/en/sub-agents)). Deny connector tools by default: a connected mail, ads or social account could send around `mat publish`. Keep web access away from business data where possible.
+- T-20: subagent tool limits do not protect onboarding, which reads pages in the main conversation. Consider a restricted reader (web only, no write) that returns candidate facts; `mat` records the owner's confirmation. **Proposal for the owner, not decided:** raise T-20 from Medium to High and add T-15 to its needs.
+- Until T-13 to T-16 are done, do not run these agents on real business data or with connected sending or posting tools. Prompt rules are not enforcement.
+- T-20 to T-28: reuse these agent files; only wire up commands. T-25/T-26: `mat` builds `brief` and recomputes scores from the checks; a missing or failed compliance result blocks the item. T-28: `mat` appends `learnings_append` and refuses other files.
+- T-50+: candidate sources for Wave 2 and 3 in A: `marketing/`, `paid-media/`, `sales/`, `support/`. `local-seo-gbp` has no dedicated source; we write it ourselves.
+
 ## 11. Definition of Sellable (0 of 15)
 
 - [ ] S-1 Guardrail self-test passes in the editor, plain git and CI
