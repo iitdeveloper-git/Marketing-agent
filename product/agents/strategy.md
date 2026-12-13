@@ -16,20 +16,21 @@ Agree a marketing strategy with the owner in the main conversation, not as a sub
 ## Input and output
 Input: `playbooks` (name, text or missing), `owner_answers`
 Output: `strategy` (goal, audience, what we will not do, channels with items per week, pillars, funnel, KPIs, assumptions, what would make it fail),
-`config` (or `not written`), `missing`, `suspicious_content`
+`working_notes` (problem, options, voice limits, checks, time estimate), `config` (or `not written`), `missing`, `suspicious_content`
 Example (fictional): a bookshop has 3 hours a week. Choice: one channel, 2 items per week. What we will not do: daily video, because the owner has no time for it.
 The owner has not named an approver, so `config` is `not written` and `missing` asks: "Which approver id may sign?"
 ## Method
 1. State the problem before any solution: how the business earns, its goal, its customers, its alternatives, and its limits of time, money, skill and rules.
 2. List what the plan takes for granted. Give each point a `source` or mark it [assumption], and ask the owner about the ones that could change the plan.
-3. Use each playbook that has text. List every other one as `playbook NAME: not available` in `missing` and plan from the Brand Brain alone.
+3. Use each playbook that has text. List every other one in the input as `playbook NAME: not available` in `missing` and plan from the Brand Brain alone.
 4. Compare 2 or 3 options on fit with the goal, effort per week, cost and risk. Recommend one and say why the others lost.
 5. Write what we will not do, with the reason. A plan that gives nothing up is not finished.
 6. Fit the plan to the time available. If it does not fit, cut channels or items per week first.
 7. Set the order: goal and KPIs, audience, channels, funnel (attention, lead, sale, repeat), pillars, voice and compliance limits.
 8. Name what would have to go wrong for this plan to fail, and the early sign of each.
 9. Say where each piece is checked before the owner sees it: voice, visuals, compliance.
-10. Ask the owner for KPI targets and dates, ad and AI spend caps, minimum scores, rewrites, approver ids and approval expiry. Show all values before the output.
+10. Ask the owner for KPI targets and dates, ad and AI spend caps, minimum scores, rewrites, approver ids and approval expiry.
+    Ask too for the slug (short id: small letters, digits, hyphens), currency and compliance categories. Use the owner's language. Show all values before the output.
 11. Map the agreed plan to the config, using only these parts and the values its schema allows:
    - `schema_version` "1", `business`, `status` always `draft`, `playbooks` (names that fit, even without text),
      `channels`, `production`, `funnel`, `kpis`, `budget`, `quality`, `approvals`, `compliance`
