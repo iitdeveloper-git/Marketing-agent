@@ -37,3 +37,9 @@ Nikhil is the only owner of this project and approves every risk class. This rep
 What is lost: nobody else reviews High-risk changes. Agents also use the owner's GitHub login (DEC-004), so the CI guard cannot tell an agent's pull request from the owner's. The controls that remain are that only an owner merges, that enforcement paths change only through an owner script, and that reviewer and security agents check every High-risk task.
 
 Decided by: Nikhil.
+
+## DEC-007 · 2026-12-13 · The repository stays public
+
+The owner chose this after being told what is visible: the plan, the architecture and the commit emails. So nothing about a real client may reach git, including logs, discussions and task files. Branch protection, which DEC-002 assumed was unavailable, can now be switched on by the owner.
+
+Decided by: Nikhil.
