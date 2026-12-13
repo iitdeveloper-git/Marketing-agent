@@ -126,7 +126,8 @@ def test_blocks_on_a_protected_branch(command: str, monkeypatch: pytest.MonkeyPa
     ],
 )
 def test_enforcement_paths_cannot_be_written(path: str) -> None:
-    assert guard.check_write(path, str(ROOT)) is not None
+    # The main checkout, because this test also runs inside a task worktree.
+    assert guard.check_write(path, str(guard.MAIN_ROOT)) is not None
 
 
 @pytest.mark.parametrize(
