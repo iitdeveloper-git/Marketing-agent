@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Writes today's digest: overrides and drift first, then features, blocks and progress.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+OUT="logs/digest/$(date +%F).md"
+mkdir -p logs/digest
+count() { [[ -f logs/events.jsonl ]] && grep "\"ts\": *\"$(date -u +%F)" logs/events.jsonl | grep -c "\"event_type\": *\"$1\"" || true; }
+DOS=docs/product/definition-of-sellable.md
+{
+  echo "# Digest $(date +%F)"
+  echo
+  echo "- Owner overrides today: $(count enforcement_override | grep . || echo 0)"
+  echo "- Guardrail blocks today: $(count guardrail_blocked | grep . || echo 0)"
+  echo "- Autonomy level: $(sed -n 's/^  level: \([ABC]\)$/\1/p' ecosystem.yaml)"
+  echo "- Definition of Sellable: $(grep -c '^- \[x\]' "$DOS" || true) of $(grep -c '^- \[.\]' "$DOS")"
+  echo
+  echo "## Drift audit"
+  scripts/agents/drift-audit 2>&1 || true
+  echo
+  echo "## Features"
+  scripts/agents/feature status 2>&1 || true
+} > "$OUT"
+echo "wrote $OUT"

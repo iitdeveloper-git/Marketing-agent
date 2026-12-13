@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""Guardrail check used by editor hooks, git hooks and the command line.
+
+It reads its rules from ecosystem.yaml. Command parsing is a heuristic that stops mistakes
+early; the git hooks and CI are the backstop for anything it misses.
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+from feature_config import ENFORCEMENT_NAMES, load_config, parse_yaml_subset  # noqa: E402
+from telemetry_outbox import resolve_main_root  # noqa: E402
+
+CODE_ROOT = SCRIPT_DIR.parents[1]
+MAIN_ROOT = resolve_main_root(CODE_ROOT).resolve()
+OVERRIDE = "AGENT_ENFORCEMENT_APPROVED"
+SAMPLES = ("sample-cafe", "sample-saas")
+DISPOSABLE = {
+    ".venv",
+    "dist",
+    "build",
+    "htmlcov",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "node_modules",
+}
+PUNCT = ";&|()<>\n"
+WRAPPERS = {"command", "sudo", "nohup", "exec", "time", "xargs", "builtin"}
+SHELLS = {"bash", "sh", "zsh", "dash"}
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(.*?)\n\s*\2(?=\n|$)", re.S)
+
+
+@functools.cache
+def settings() -> tuple[tuple[str, ...], set[str]]:
+    config = load_config(CODE_ROOT)
+    raw = parse_yaml_subset((CODE_ROOT / "ecosystem.yaml").read_text(encoding="utf-8"))
+    branches = raw.get("guardrails", {}).get("protected_branches") or ["main", "dev"]
+    return config.enforcement_paths, set(branches) | {config.default_branch, config.integration_branch}
+
+
+# ---------------------------------------------------------------- paths
+
+
+def is_secret(path: str) -> bool:
+    name = Path(path).name.lower()
+    if name in {".env.example", ".env.sample"}:
+        return False
+    if name == ".env" or name.startswith(".env.") or name in {"id_rsa", "id_ed25519"}:
+        return True
+    if path.rstrip("/").endswith(".agentkit/env"):
+        return True
+    return Path(name).suffix in {".pem", ".key", ".p12", ".pfx"}
+
+
+def repo_relative(path: str, cwd: str | None) -> tuple[Path, str | None]:
+    """The absolute path, and its path inside the checkout or task worktree (None if outside)."""
+    target = Path(path).expanduser()
+    if not target.is_absolute():
+        target = Path(cwd or os.getcwd()) / target
+    target = target.resolve()
+    for root in (MAIN_ROOT, CODE_ROOT.resolve()):
+        if target == root or root in target.parents:
+            parts = target.relative_to(root).parts
+            if parts[:1] == (".worktrees",) and len(parts) > 1:
+                parts = parts[2:]
+            return target, "/".join(parts)
+    return target, None
+
+
+def is_enforcement(rel: str) -> bool:
+    low = rel.lower()
+    if low.rsplit("/", 1)[-1] in ENFORCEMENT_NAMES:
+        return True
+    guarded = (p.lower() for p in settings()[0])
+    return any(low == p.rstrip("/") or (p.endswith("/") and low.startswith(p)) for p in guarded)
+
+
+def allowed_outside(target: Path) -> bool:
+    home = Path.home()
+    roots = [Path("/tmp"), Path("/private/tmp"), Path("/var/folders"), Path("/private/var/folders")]
+    roots += [home / ".claude" / "projects", home / ".claude" / "plans"]
+    if os.environ.get("TMPDIR"):
+        roots.append(Path(os.environ["TMPDIR"]))
+    return str(target).startswith("/dev/") or any(r.resolve() in target.parents for r in roots)
+
+
+def check_write(path: str, cwd: str | None) -> str | None:
+    if is_secret(path):
+        return f"writing a secret file is forbidden: {path}"
+    target, rel = repo_relative(path, cwd)
+    if rel is None:
+        return None if allowed_outside(target) else f"writing outside this repository is forbidden: {path}"
+    if rel.startswith(".git/") or rel == ".git":
+        return f"editing git internals is forbidden: {path}"
+    if is_enforcement(rel):
+        return f"enforcement path '{rel}' can only be changed by an owner script"
+    return None
+
+
+def check_read(path: str) -> str | None:
+    return f"reading a secret file is forbidden: {path}" if is_secret(path) else None
+
+
+def check_staged(files: list[str]) -> str | None:
+    for name in files:
+        if is_secret(name):
+            return f"committing a secret file is forbidden: {name}"
+        parts = name.split("/")
+        if parts[0] == "businesses" and (len(parts) < 2 or parts[1] not in SAMPLES):
+            return f"real business data must not enter git: {name}"
+    for name in files:  # last, because an owner may override this one only
+        if is_enforcement(name):
+            return f"enforcement path '{name}' can only be changed by an owner script"
+    return None
+
+
+# ---------------------------------------------------------------- commands
+
+
+def tokenize(text: str) -> list[str]:
+    lexer = shlex.shlex(text, posix=True, punctuation_chars=PUNCT)
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        return list(lexer)
+    except ValueError:  # unbalanced quotes: split crudely so nothing slips through
+        return [t for t in re.split(r"([;&|()<>\n]+)|\s+", text) if t]
+
+
+def substitutions(text: str) -> list[str]:
+    """Commands inside $(...) and backticks, with nesting."""
+    found = re.findall(r"`([^`]+)`", text)
+    for match in re.finditer(r"\$\((?!\()", text):
+        depth, start = 1, match.end()
+        for i in range(start, len(text)):
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            if depth == 0:
+                found.append(text[start:i])
+                break
+    return found
+
+
+def current_branch(cwd: str) -> str:
+    res = subprocess.run(
+        ["git", "-C", cwd, "symbolic-ref", "--short", "-q", "HEAD"], capture_output=True, text=True, check=False
+    )
+    return res.stdout.strip()
+
+
+def short_flag(args: list[str], letter: str) -> bool:
+    return any(re.fullmatch(r"-[A-Za-z]+", a) and letter in a for a in args)
+
+
+def check_push(args: list[str], cwd: str) -> str | None:
+    if short_flag(args, "f") or any(a.startswith("--force") for a in args):
+        return "force-push is forbidden"
+    if set(args) & {"--all", "--mirror", "--tags"}:
+        return "git push --all, --mirror or --tags is forbidden"
+    if "--no-verify" in args:
+        return "skipping git hooks is forbidden"
+    if "--delete" in args or short_flag(args, "d"):
+        return "deleting a remote branch needs the owner"
+    protected, branch = settings()[1], current_branch(cwd)
+    refs = [a for a in args if not a.startswith("-")][1:]
+    for ref in refs:
+        if ref.startswith("+"):
+            return "force-push is forbidden"
+        if ref.startswith(":"):
+            return "deleting a remote branch needs the owner"
+        target = ref.split(":", 1)[-1]
+        target = branch if target in {"HEAD", "@"} else target
+        if target.startswith("refs/tags/"):
+            return "pushing tags is forbidden"
+        if target.removeprefix("refs/heads/") in protected:
+            return f"direct push to protected branch '{target}' is forbidden; use a pull request"
+    if not refs and branch in protected:
+        return f"pushing while on protected branch '{branch}' is forbidden"
+    return None
+
+
+def check_git(args: list[str], cwd: str) -> str | None:
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        flag = args[i]
+        if flag in {"-C", "-c", "--git-dir", "--work-tree"} and i + 1 < len(args):
+            if flag == "-C":
+                cwd = str(Path(cwd) / args[i + 1])
+            if "core.hookspath" in args[i + 1].lower():
+                return "changing the git hooks path is forbidden"
+            i += 1
+        i += 1
+    if i >= len(args):
+        return None
+    sub, rest = args[i], args[i + 1 :]
+    flags = set(rest)
+    if sub == "push":
+        return check_push(rest, cwd)
+    if sub in {"commit", "merge"}:
+        if "--no-verify" in flags or (sub == "commit" and any(re.fullmatch(r"-[a-z]*n[a-z]*", a) for a in rest)):
+            return "skipping git hooks is forbidden"
+        branch = current_branch(cwd)
+        if branch in settings()[1] and "--abort" not in flags:
+            return f"git {sub} on protected branch '{branch}' is forbidden"
+    discards = {
+        "reset": "--hard" in flags or "--merge" in flags,
+        "clean": not (short_flag(rest, "n") or "--dry-run" in flags),
+        "restore": "--staged" not in flags or bool(flags & {"--worktree", "-W"}),
+        "checkout": "--" in flags or "." in flags or "--force" in flags or short_flag(rest, "f"),
+        "switch": bool(flags & {"--discard-changes", "--force", "-f"}),
+        "stash": bool(flags & {"drop", "clear"}),
+    }
+    if discards.get(sub):
+        return f"git {sub} here would discard changes; save a patch or ask the owner"
+    if sub == "branch" and (short_flag(rest, "D") or ("--delete" in flags and "--force" in flags)):
+        return "force-deleting a branch needs the owner"
+    if sub == "worktree" and rest[:1] == ["remove"] and (short_flag(rest, "f") or "--force" in flags):
+        return "force-removing a worktree is forbidden"
+    if sub in {"filter-branch", "filter-repo", "update-ref"}:
+        return f"git {sub} rewrites history and is forbidden"
+    if sub == "config":
+        joined = " ".join(rest).lower()
+        values = [a for a in rest if not a.startswith("-")]
+        if "core.hookspath" in joined and len(values) > 1:
+            return "changing the git hooks path is forbidden"
+        if re.search(r"user\.(name|email)", joined) and len(values) > 1 and "--worktree" not in flags:
+            return "changing the shared git identity is forbidden; use --worktree"
+    return None
+
+
+def check_gh(args: list[str]) -> str | None:
+    words = [a for a in args if not a.startswith("-")]
+    head = tuple(words[:2])
+    if head in {("pr", "merge"), ("workflow", "run"), ("release", "create"), ("repo", "delete"), ("repo", "edit")}:
+        return f"gh {' '.join(head)} is an owner action"
+    if head == ("pr", "review") and ("--approve" in args or short_flag(args, "a")):
+        return "agents cannot approve pull requests"
+    if words[:1] == ["secret"]:
+        return "agents cannot manage secrets"
+    if words[:1] == ["api"]:
+        methods = [args[i + 1].upper() for i, a in enumerate(args[:-1]) if a in {"-X", "--method"}]
+        writes = any(re.match(r"(-f|-F|--field|--raw-field|--input)", a) for a in args)
+        if any(m != "GET" for m in methods) or (writes and not methods):
+            return "agents cannot write through gh api"
+    return None
+
+
+def check_remove(args: list[str], cwd: str) -> str | None:
+    recursive = short_flag(args, "r") or short_flag(args, "R") or "--recursive" in args
+    for path in (a for a in args if not a.startswith("-")):
+        reason = check_write(path, cwd)
+        if reason:
+            return reason
+        if recursive:
+            _, rel = repo_relative(path, cwd)
+            if rel is not None and not (set(rel.split("/")) & DISPOSABLE):
+                return f"recursive delete inside the repository needs the owner: {path}"
+    return None
+
+
+def check_simple(tokens: list[str], cwd: str) -> str | None:
+    """One command, without pipes or chaining."""
+    while tokens:
+        if re.match(r"[A-Za-z_]\w*=", tokens[0]) or tokens[0] in {"export", "env"}:
+            if any(t.startswith(OVERRIDE + "=") for t in tokens):
+                return f"only an owner may set {OVERRIDE}, in their own shell"
+            if tokens == ["env"]:
+                return "printing the environment is forbidden"
+        elif tokens[0] not in WRAPPERS:
+            break
+        tokens = tokens[1:]
+        while tokens and tokens[0].startswith("-"):
+            tokens = tokens[1:]
+    if not tokens:
+        return None
+    name, args = Path(tokens[0]).name, tokens[1:]
+    plain = [a for a in args if not a.startswith("-")]
+    if name == "printenv":
+        return "printing the environment is forbidden"
+    for token in tokens:
+        if is_secret(token):
+            return f"touching a secret file is forbidden: {token}"
+    if name in SHELLS and any(re.fullmatch(r"-[a-z]*c", a) for a in args):
+        return check_command(plain[0], cwd) if plain else None
+    if name == "eval":
+        return check_command(" ".join(args), cwd)
+    if name == "git":
+        return check_git(args, cwd)
+    if name == "gh":
+        return check_gh(args)
+    if name == "feature" and plain[:1] and plain[0] in {"approve", "override", "retry"}:
+        return f"'feature {plain[0]}' is an owner action, run in the owner's own terminal"
+    if (name in {"npm", "uv", "pnpm", "yarn", "poetry"} and plain[:1] == ["publish"]) or name == "twine":
+        return "publishing packages is forbidden"
+    if name == "rm":
+        return check_remove(args, cwd)
+    targets: list[str] = []
+    if name in {"tee", "touch", "truncate", "chmod", "mv"}:
+        targets = plain
+    elif name in {"cp", "install", "ln"}:
+        targets = plain[-1:]
+    elif name in {"sed", "perl"} and any(re.match(r"-[a-zA-Z]*i|--in-place", a) for a in args):
+        targets = [p for p in plain if "/" in p or Path(cwd, p).exists()]
+    elif name == "dd":
+        targets = [a[3:] for a in args if a.startswith("of=")]
+    for path in targets:
+        reason = None if "$" in path else check_write(path, cwd)
+        if reason:
+            return reason
+    return None
+
+
+def check_command(command: str, cwd: str | None = None) -> str | None:
+    here = cwd or os.getcwd()
+    inner: list[str] = []
+
+    def drop_heredoc(match: re.Match[str]) -> str:
+        line_start = command.rfind("\n", 0, match.start()) + 1
+        feeds_shell = re.search(r"\b(bash|sh|zsh)\b[^|;&]*$", command[line_start : match.start()])
+        if feeds_shell:
+            inner.append(match[4])
+        elif not match[1]:
+            inner.extend(substitutions(match[4]))
+        return match[3] + "\n"
+
+    text = HEREDOC.sub(drop_heredoc, command)
+    inner.extend(substitutions(re.sub(r"'[^']*'", "''", text)))
+    for part in inner:
+        reason = check_command(part, here)
+        if reason:
+            return reason
+
+    segment: list[str] = []
+    redirect = False
+    for token in [*tokenize(text), ";"]:
+        if token and set(token) <= set(PUNCT):
+            if ">" in token and not token.endswith("&"):
+                redirect = True
+                continue
+            if "<" in token or ">" in token:
+                continue
+            reason = check_simple(segment, here)
+            if reason:
+                return reason
+            if segment[:1] == ["cd"] and len(segment) > 1 and "$" not in segment[1]:
+                here = str(Path(here) / Path(segment[1]).expanduser())
+            segment = []
+        elif redirect:
+            redirect = False
+            reason = None if "$" in token else check_write(token, here)
+            if reason:
+                return reason
+        else:
+            segment.append(token)
+    return None
+
+
+# ---------------------------------------------------------------- entry points
+
+
+def log(event: str, tool: str, summary: str) -> None:
+    logger = SCRIPT_DIR / "log-event"
+    subprocess.run(
+        [sys.executable, str(logger), "--event-type", event, "--tool", tool, "--summary", summary, "--result", event],
+        check=False,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+    )
+
+
+def check_payload(payload: dict, mode: str) -> tuple[str, str | None]:
+    cwd = payload.get("cwd") or None
+    if mode == "antigravity":
+        call = payload.get("toolCall") or {}
+        tool, data = str(call.get("name", "")), call.get("args") or {}
+        cwd = data.get("Cwd") or cwd or str(CODE_ROOT)  # this editor starts hooks in .agents/
+        command = data.get("CommandLine", "")
+        path = data.get("Path") or data.get("TargetFile") or ""
+        writing = tool in {"write_file", "edit_file"}
+    else:
+        tool, data = str(payload.get("tool_name", "")), payload.get("tool_input") or {}
+        command = data.get("command", "") if tool == "Bash" else ""
+        path = data.get("file_path") or data.get("notebook_path") or data.get("path") or ""
+        writing = tool in {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+    if command:
+        return tool, check_command(command, cwd)
+    if path:
+        return tool, check_write(path, cwd) if writing else check_read(path)
+    return tool, None
+
+
+def run_hook(mode: str) -> int:
+    tool = "hook"
+    try:
+        tool, reason = check_payload(json.loads(sys.stdin.read()), mode)
+    except Exception as exc:  # a broken guard must block, not wave things through
+        reason = f"guard-check failed, so the action is blocked: {type(exc).__name__}: {exc}"
+    if reason:
+        log("guardrail_blocked", tool, reason)
+    if mode == "antigravity":
+        print(json.dumps({"decision": "deny", "reason": reason} if reason else {"decision": "allow"}))
+    elif reason:
+        decision = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
+        print(json.dumps({"hookSpecificOutput": decision}))
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=["cli", "claude", "antigravity"], default="cli")
+    parser.add_argument("--command", default="")
+    parser.add_argument("--write-path", default="")
+    parser.add_argument("--read-path", default="")
+    parser.add_argument("--staged", action="store_true", help="check the files staged for commit")
+    parser.add_argument("--cwd", default="")
+    args = parser.parse_args()
+    if args.mode != "cli":
+        return run_hook(args.mode)
+
+    cwd, reason = args.cwd or None, None
+    if args.command:
+        reason = check_command(args.command, cwd)
+    if not reason and args.write_path:
+        reason = check_write(args.write_path, cwd)
+    if not reason and args.read_path:
+        reason = check_read(args.read_path)
+    if not reason and args.staged:
+        out = subprocess.run(
+            ["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], capture_output=True, text=True, check=True
+        ).stdout
+        reason = check_staged([f for f in out.split("\0") if f])
+    if not reason:
+        return 0
+    # The override works for enforcement paths only, in a git hook run from the owner's shell.
+    if args.staged and reason.startswith("enforcement path") and os.environ.get(OVERRIDE) == "1":
+        why = os.environ.get("AGENT_ENFORCEMENT_REASON", "no reason given")
+        log("enforcement_override", "git", f"owner override: {why}")
+        print(f"guard-check: owner override used ({why})", file=sys.stderr)
+        return 0
+    log("guardrail_blocked", "git" if args.staged else "cli", reason)
+    print(f"GUARDRAIL BLOCKED: {reason}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

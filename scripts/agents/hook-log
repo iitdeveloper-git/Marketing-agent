@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Editor hook wrapper around log-event that keeps marketing work out of build telemetry.
+
+Business names must never reach logs/events.jsonl or AgentKit Console, so any event that
+mentions a business folder, the `mat` command or a marketing agent is dropped. Input that
+cannot be read is dropped too.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+PRODUCT_AGENTS = SCRIPT_DIR.parents[1] / "product" / "agents"
+MARKETING = re.compile(r"businesses/|businesses\\|(^|[\s;&|/\"'])mat\s")
+
+
+def is_marketing(payload: dict) -> bool:
+    agent = str(payload.get("agent_type") or "")
+    if agent and (PRODUCT_AGENTS / f"{agent}.md").exists():
+        return True
+    call = payload.get("toolCall")
+    data = [payload.get("tool_input"), payload.get("cwd"), call.get("args") if isinstance(call, dict) else None]
+    return any(MARKETING.search(text) for text in strings(data))
+
+
+def strings(value: object) -> list[str]:
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [s for item in value for s in strings(item)]
+    return [value] if isinstance(value, str) else []
+
+
+def main() -> int:
+    raw = sys.stdin.read()
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        return 0
+    if not isinstance(payload, dict) or is_marketing(payload):
+        return 0
+    command = [sys.executable, str(SCRIPT_DIR / "log-event"), "--from-hook", *sys.argv[1:]]
+    subprocess.run(command, input=raw, text=True, check=False, stdout=subprocess.DEVNULL)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Verify target: build the package, install it somewhere clean and run it.
+# The cafe and SaaS dry runs join this script in task T-29. Nothing is ever published.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+uv build --quiet --wheel --out-dir "$WORK/dist" "$ROOT"
+uv venv --quiet --python 3.12 "$WORK/venv"
+uv pip install --quiet --python "$WORK/venv/bin/python" "$WORK"/dist/*.whl
+"$WORK/venv/bin/mat" --version
+echo "verify passed: package builds, installs and starts (dry runs arrive with T-29)"

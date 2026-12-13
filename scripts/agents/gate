@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# The quality gate. Usage: gate [--fast | --ci]
+#   (none)  everything, before review or merge
+#   --fast  secret scan of staged changes + lint, for the pre-commit hook
+#   --ci    everything except the secret scan, which is its own CI job
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+MODE="${1:-full}"
+case "$MODE" in full|--fast|--ci) ;; *) echo "usage: gate [--fast | --ci]" >&2; exit 2 ;; esac
+
+step() { echo "==> $1"; shift; "$@"; }
+
+if [[ "$MODE" != "--ci" ]]; then
+  command -v gitleaks >/dev/null || { echo "gate: gitleaks is missing (brew install gitleaks)" >&2; exit 1; }
+fi
+if [[ "$MODE" == "--fast" ]]; then
+  step "secrets (staged)" gitleaks git --staged --no-banner --redact --log-level warn .
+elif [[ "$MODE" == "full" ]]; then
+  step "secrets (history)" gitleaks git --no-banner --redact --log-level warn .
+fi
+
+step "lint" uv run --locked ruff check .
+step "format" uv run --locked ruff format --check .
+[[ "$MODE" == "--fast" ]] && exit 0
+
+step "types" uv run --locked mypy
+step "tests" uv run --locked pytest -q
+REQS="$(mktemp)"
+trap 'rm -f "$REQS"' EXIT
+uv export --locked --all-groups --no-emit-project --format requirements-txt -q -o "$REQS"
+step "dependency audit" uv run --locked pip-audit --progress-spinner off --disable-pip --require-hashes -r "$REQS"
+echo "gate passed"
