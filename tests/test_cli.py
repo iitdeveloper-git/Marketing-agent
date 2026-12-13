@@ -21,6 +21,7 @@ def test_help_ends_by_pointing_to_the_readme(
     arguments: list[str], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("COLUMNS", "80")
+    code: str | int | None
     try:
         code = main(arguments)
     except SystemExit as stopped:  # argparse exits by itself for --help
