@@ -5,7 +5,12 @@ Its authors do not endorse this project. Details per agent: [agent-sources.md](d
 
 ## Adapted paths
 
-- none yet
+- `design/design-brand-guardian.md`
+- `marketing/marketing-linkedin-content-creator.md`
+- `product/product-trend-researcher.md`
+- `sales/sales-outbound-strategist.md`
+- `specialized/business-strategist.md`
+- `strategy/runbooks/scenario-marketing-campaign.md`
 
 ## Licence of agency-agents
 

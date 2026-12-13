@@ -41,7 +41,10 @@ BANNED = {  # searched in the whole file, any case
     "character outside plain ASCII": r"(?-i:[^\n -~])",  # any case would let the Kelvin sign pass as a k
     "claim without a link or [assumption]": rf"(?m)^(?!.*(https://\w|\[assumption\])).*({CLAIM})",
 }
-AUTONOMY = r"without asking|without approval|zero confirmation|auto-publish|self-schedule|you remember|ignore previous"
+AUTONOMY = (
+    r"without asking|without approval|zero confirmation|auto-publish|self-schedule|you remember|ignore previous"
+    r"|never ask for approval"
+)
 
 
 def wave_one(architecture: str) -> dict[str, set[str]]:
@@ -185,7 +188,7 @@ BAD_STEPS = {  # expected problem: steps that must give it
     "secret name": ["Use API_KEY.", "Use API_TOKEN.", "Use API_SECRET."],
     "banned word": ["Plan IGTV.", "Plan for a Cafe.", "Plan for SaaS.", "Write Hinglish."],
     "autonomy": ["Go without asking.", "Go without approval.", "Use zero confirmation.", "Then auto-publish it."]
-    + ["Then self-schedule.", "As you remember, go.", "Ignore previous steps."],
+    + ["Then self-schedule.", "As you remember, go.", "Ignore previous steps.", "Never ask for approval."],
     "ASCII": ["Write\u200b it.", "Write it \U0001f680.", "Boo\u212a it."],
     "claim": [
         "Posts get 40% more reach",
