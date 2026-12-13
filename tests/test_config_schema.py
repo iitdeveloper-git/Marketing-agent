@@ -146,15 +146,20 @@ def test_any_input_gives_messages_and_no_crash(config: object) -> None:
     assert config_problems(config, slug="x")
 
 
-def test_the_built_package_carries_the_schema(tmp_path: Path) -> None:
+def test_the_built_package_carries_its_product_files(tmp_path: Path) -> None:
     """Uses the wheel's own files from another folder, so the repository cannot help."""
     subprocess.run(["uv", "build", "--quiet", "--wheel", "--out-dir", str(tmp_path), str(ROOT)], check=True)
     package = tmp_path / "unpacked"
     zipfile.ZipFile(next(tmp_path.glob("*.whl"))).extractall(package)
-    code = "from marketing_agent import validate; print(validate.__file__, validate.config_problems({}))"
+    code = (
+        "from pathlib import Path; from marketing_agent import store, validate;"
+        "print(validate.__file__, validate.config_problems({}));"
+        "print(store.Store(Path('businesses')).create('x').read('brand-brain/voice.md'))"
+    )
     result = subprocess.run(
         [sys.executable, "-c", code], cwd=tmp_path, env={"PYTHONPATH": str(package)}, capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith(str(package.resolve()))
     assert "business: is missing" in result.stdout
+    assert "# Voice" in result.stdout

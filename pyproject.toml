@@ -20,6 +20,7 @@ build-backend = "hatchling.build"
 packages = ["src/marketing_agent"]
 
 [tool.hatch.build.targets.wheel.force-include]
+"product/brand-brain-template" = "marketing_agent/product/brand-brain-template"
 "product/schemas" = "marketing_agent/product/schemas"
 
 [tool.pytest.ini_options]
