@@ -57,13 +57,42 @@ def test_broken_configs_name_the_field(field: str, damage: Callable[[Config], ob
     assert problems[0].startswith(f"{field}: ")
 
 
+def test_a_missing_or_mistyped_switch_gives_one_message() -> None:
+    """Rules that depend on a field must stay quiet while that field itself is wrong."""
+    cases: list[tuple[str, Callable[[Config], object]]] = [
+        ("departments: ", lambda c: c.pop("departments")),
+        ("departments.paid_ads: ", lambda c: c["departments"].pop("paid_ads")),
+        ("departments.paid_ads.enabled: ", lambda c: c["departments"]["paid_ads"].pop("enabled")),
+        ("departments.research.enabled: ", lambda c: c["departments"]["research"].update(enabled="yes")),
+        ("channels.0.mode: ", lambda c: c["channels"][0].pop("mode")),
+    ]
+    for start, damage in cases:
+        config = sample("sample-cafe")
+        damage(config)
+        problems = config_problems(config)
+        assert [line[: len(start)] for line in problems] == [start]
+
+
+@pytest.mark.parametrize("cap", [float("nan"), float("inf"), True])
+def test_a_budget_must_be_a_real_number(cap: object) -> None:
+    config = sample("sample-cafe")
+    config["budget"]["ads_monthly_cap"] = cap
+    assert config_problems(config) == ["budget.ads_monthly_cap: must be of type number"]
+
+
+def test_a_trailing_line_break_is_refused() -> None:
+    config = sample("sample-cafe")
+    config["business"]["slug"] += "\n"
+    assert config_problems(config) == ["business.slug: has the wrong format"]
+
+
 def test_the_slug_must_match_the_folder() -> None:
     assert config_problems(sample("sample-cafe"), slug="other") == [
         "business.slug: must be 'other', the name of the business's folder"
     ]
 
 
-@pytest.mark.parametrize("zone", ["Mars/Base", "Asia", "../etc/passwd", ""])
+@pytest.mark.parametrize("zone", ["Mars/Base", "Asia", "../etc/passwd", "", "Factory", "posixrules", "asia/kolkata"])
 def test_unknown_time_zones_are_refused(zone: str) -> None:
     config = sample("sample-cafe")
     config["business"]["timezone"] = zone

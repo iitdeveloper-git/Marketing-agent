@@ -116,27 +116,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         },
         "creative": {
           "type": "object",
@@ -164,27 +183,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         },
         "production": {
           "type": "object",
@@ -211,27 +249,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         },
         "distribution": {
           "type": "object",
@@ -257,27 +314,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         },
         "paid_ads": {
           "type": "object",
@@ -303,27 +379,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         },
         "messaging": {
           "type": "object",
@@ -348,27 +443,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         },
         "growth_sales": {
           "type": "object",
@@ -395,27 +509,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         },
         "reputation": {
           "type": "object",
@@ -440,27 +573,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         },
         "reporting": {
           "type": "object",
@@ -485,27 +637,46 @@
             "enabled",
             "agents"
           ],
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "enabled": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "agents": {
+                    "maxItems": 0
+                  }
+                }
               }
             }
-          },
-          "then": {
-            "properties": {
-              "agents": {
-                "minItems": 1
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "agents": {
-                "maxItems": 0
-              }
-            }
-          }
+          ]
         }
       },
       "required": [
@@ -582,7 +753,10 @@
             "mode": {
               "const": "connected"
             }
-          }
+          },
+          "required": [
+            "mode"
+          ]
         },
         "then": {
           "required": [
@@ -796,11 +970,20 @@
               "enabled": {
                 "const": true
               }
-            }
+            },
+            "required": [
+              "enabled"
+            ]
           }
-        }
+        },
+        "required": [
+          "paid_ads"
+        ]
       }
-    }
+    },
+    "required": [
+      "departments"
+    ]
   },
   "then": {
     "properties": {
