@@ -29,3 +29,11 @@ Decided by: Owners, by default.
 The AgentKit feature engine already runs tasks, and unattended runs are switched off.
 
 Decided by: cto.
+
+## DEC-006 · 2026-12-13 · One owner
+
+Nikhil is the only owner of this project and approves every risk class. This replaces the two-owner rule in DEC-001 and DEC-002.
+
+What is lost: nobody else reviews High-risk changes. Agents also use the owner's GitHub login (DEC-004), so the CI guard cannot tell an agent's pull request from the owner's. The controls that remain are that only an owner merges, that enforcement paths change only through an owner script, and that reviewer and security agents check every High-risk task.
+
+Decided by: Nikhil.

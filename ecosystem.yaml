@@ -9,9 +9,9 @@ project:
   console: {connected: false}
 
 team:
-  mode: team
-  owners: [cyberRuptor, ravikant1918]
-  owner_emails: ["goyalnikhil743@gmail.com", "ravikantyadav1918@gmail.com"]
+  mode: solo
+  owners: [cyberRuptor]
+  owner_emails: ["goyalnikhil743@gmail.com"]
   task_claim_in_git: true
 
 agent_identity:

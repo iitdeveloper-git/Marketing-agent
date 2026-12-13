@@ -116,9 +116,9 @@ def test_pr_guard(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "not an owner's commit" in problems[0]
 
 
-def test_both_owners_must_agree(repo: Repo) -> None:
+def test_every_listed_owner_must_agree(repo: Repo) -> None:
     guard = load_script("pr-guard", repo.path / "scripts" / "agents")
-    owners = {"cyberRuptor", "ravikant1918"}
+    owners = {"cyberRuptor", "second-owner"}
 
     def review(login: str, state: str = "APPROVED", commit: str = "new") -> dict[str, object]:
         return {"user": {"login": login}, "state": state, "commit_id": commit}
@@ -127,14 +127,16 @@ def test_both_owners_must_agree(repo: Repo) -> None:
         result: set[str] = guard.missing_owners(owners, author, "new", list(reviews))
         return result
 
-    assert missing("cyberRuptor") == {"ravikant1918"}
-    assert missing("cyberRuptor", review("ravikant1918")) == set()
-    assert missing("cyberRuptor", review("ravikant1918", commit="old")) == {"ravikant1918"}
-    assert missing("cyberRuptor", review("ravikant1918"), review("ravikant1918", "CHANGES_REQUESTED")) == {
-        "ravikant1918"
+    assert missing("cyberRuptor") == {"second-owner"}
+    assert missing("cyberRuptor", review("second-owner")) == set()
+    assert missing("cyberRuptor", review("second-owner", commit="old")) == {"second-owner"}
+    assert missing("cyberRuptor", review("second-owner"), review("second-owner", "CHANGES_REQUESTED")) == {
+        "second-owner"
     }
-    assert missing("a-bot", review("ravikant1918")) == {"cyberRuptor"}
-    assert missing("cyberRuptor", review("someone-else")) == {"ravikant1918"}
+    assert missing("a-bot", review("second-owner")) == {"cyberRuptor"}
+    assert missing("cyberRuptor", review("someone-else")) == {"second-owner"}
+    assert guard.missing_owners({"cyberRuptor"}, "cyberRuptor", "new", []) == set()
+    assert guard.missing_owners({"cyberRuptor"}, "a-bot", "new", []) == {"cyberRuptor"}
 
 
 def test_ci_judges_a_pull_request_with_the_base_branch_rules(repo: Repo) -> None:

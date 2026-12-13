@@ -26,7 +26,7 @@ If a guardrail blocks you, stop and report it. Do not look for another way aroun
 ## Risk
 - **Low:** docs, tests, small UI text.
 - **Medium:** agents, skills, playbooks, orchestrator, UI, dependencies.
-- **High:** approvals, isolation, adapters, permissions, CI, secrets, personal data, scope, cost, and every enforcement path. Both owners must agree.
+- **High:** approvals, isolation, adapters, permissions, CI, secrets, personal data, scope, cost, and every enforcement path. The owner must agree.
 
 When unsure, choose the higher class. Autonomy is **Level A**: every merge waits for an owner.
 

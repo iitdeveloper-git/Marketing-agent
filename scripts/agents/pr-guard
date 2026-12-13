@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI check for a pull request: who changed the guardrails, and did both owners agree?
+"""CI check for a pull request: who changed the guardrails, and did every owner agree?
 
 - Fails if the PR changes files but no commits or files could be examined.
 - Commits touching enforcement paths must be authored and committed by an owner.
@@ -7,8 +7,8 @@
   the latest commit. After an approval, re-run this job.
 - Secrets and real business data are refused.
 
-Git emails can be forged. This catches mistakes and makes history readable; the second
-owner's review on GitHub is the real control.
+Git emails can be forged. This catches mistakes and makes history readable. With one owner
+there is no second reviewer, so the owner's own decision to merge is the real control.
 """
 
 from __future__ import annotations

@@ -12,7 +12,7 @@ Product design: [ARCHITECTURE.md](../product/ARCHITECTURE.md).
 | First version | 14 core agents end to end, then the other 24 in batches |
 | Publishing | Drafts and files only. No real integrations in v1 |
 | Business data | Not in git, except two fictional samples |
-| Owners | Nikhil and Ravi. Either one for normal work, both for High risk |
+| Owner | Nikhil approves everything (DEC-006) |
 | Other repos | Growixa, Sendrin and IAM are not touched |
 
 ## 2. Two teams, kept apart
@@ -216,7 +216,6 @@ Legal pages, pricing and launch material are left out until you want to sell it.
 | A web page tells an agent to do something | No shell, drafts only, red-team in T-42 |
 | 38 agents burn the usage limit | Only enabled agents run; model tiers; cost measured in T-40 |
 | Business data is lost, as it is not in git | Backup is yours; the README will include one command to export a business |
-| Nikhil and Ravi have different data | Open question 1 below |
 
 ## 13. Branches and related repos
 
@@ -224,9 +223,9 @@ Legal pages, pricing and launch material are left out until you want to sell it.
 - Growixa and Sendrin each have an uncommitted change. Nobody touches it.
 - No shared services are affected in v1. A future Growixa link goes through an adapter and a versioned API.
 
-## 14. Open questions for the owners
+## 14. Open questions for the owner
 
-1. **Two laptops:** business data is not in git, so each machine has its own copy. Default: each business lives on one machine, and that person approves for it. Alternative: a separate **private** repo for business data that both of you use.
+1. **Business data:** it is not in git. Default: each business lives on one machine.
 2. **GitHub plan:** still assumed Free.
 
 ## 15. What happens after approval (Phase 3)
